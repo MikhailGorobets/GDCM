@@ -17,13 +17,16 @@
 #include "gdcmTypes.h"
 
 #include <assert.h>
-#include <iostream> // grrrr
+#include <atomic>
+#include <cstdint>
+#include <iostream>  // grrrr
+#include <limits>
 
-//namespace std { class ostream; }
-namespace gdcm
-{
+// namespace std { class ostream; }
+namespace gdcm {
 
-template<class ObjectType> class SmartPointer;
+template <class ObjectType>
+class SmartPointer;
 
 /**
  * \brief Object
@@ -31,15 +34,19 @@ template<class ObjectType> class SmartPointer;
  * \note main superclass for object that want to use SmartPointer
  * invasive ref counting system
  *
+ * Reference counting is thread-safe for independent owning SmartPointers.
+ * Access to the object itself and concurrent mutation of a SmartPointer
+ * still require external synchronization.
+ *
  * \see SmartPointer
  */
-class GDCM_EXPORT Object
-{
-  template <class ObjectType> friend class SmartPointer;
-  friend std::ostream& operator<<(std::ostream &os, const Object &obj);
+class GDCM_EXPORT Object {
+  template <class ObjectType>
+  friend class SmartPointer;
+  friend std::ostream &operator<<(std::ostream &os, const Object &obj);
 
-public:
-  Object():ReferenceCount(0) {}
+ public:
+  Object() : ReferenceCount(0) {}
 
   // Implementation note:
   // If I move ~Object in the protected section I can prevent people
@@ -55,51 +62,53 @@ public:
   virtual ~Object() {
     // If your debugger reach here it means you are doing something silly
     // like using SmartPointer on object allocated on the stack (vs heap)
-    gdcm_forced_assert(ReferenceCount == 0);
-    }
+    gdcm_forced_assert(ReferenceCount.load(std::memory_order_relaxed) == 0);
+  }
 
   // http://www.parashift.com/c++-faq-lite/freestore-mgmt.html#faq-16.24
   // Set the ref count to 0
   // Do NOT copy the reference count !
   /// Special requirement for copy/cstor, assignment operator
-  Object(const Object&):ReferenceCount(0){}
-  void operator=(const Object&){}
+  Object(const Object &) : ReferenceCount(0) {}
+  void operator=(const Object &) {}
 
-  //static Object* New() { return new Object; }
+  // static Object* New() { return new Object; }
 
-protected:
+ protected:
   // For the purpose of the invasive SmartPointer implementation
   void Register() {
-    ReferenceCount++;
-    gdcm_assert( ReferenceCount > 0 );
+    // The caller keeps the object alive, so relaxed ordering suffices.
+    const std::int32_t previous =
+        ReferenceCount.fetch_add(1, std::memory_order_relaxed);
+    gdcm_assert(previous >= 0);
+    gdcm_assert(previous < (std::numeric_limits<std::int32_t>::max)());
   }
   void UnRegister() {
-    gdcm_assert( ReferenceCount > 0 );
-    ReferenceCount--;
-    if(!ReferenceCount)
-      {
+    const std::int32_t previous =
+        ReferenceCount.fetch_sub(1, std::memory_order_acq_rel);
+    gdcm_assert(previous > 0);
+    if (previous == 1) {
       delete this;
-      }
     }
+  }
 
-public:
+ public:
   // For dealing with printing of object and polymorphism
   virtual void Print(std::ostream &) const {}
 
-private:
-  long ReferenceCount;
+ private:
+  std::atomic<std::int32_t> ReferenceCount;
 };
 
 //----------------------------------------------------------------------------
 // function do not carry vtable. Thus define in the base class the operator
 // and use the member function ->Print() to call the appropriate function
 // NOTE: All subclass of Object needs to implement the Print function
-inline std::ostream& operator<<(std::ostream &os, const Object &obj)
-{
+inline std::ostream &operator<<(std::ostream &os, const Object &obj) {
   obj.Print(os);
   return os;
 }
 
-} // end namespace gdcm
+}  // end namespace gdcm
 
-#endif //GDCMOBJECT_H
+#endif  // GDCMOBJECT_H
