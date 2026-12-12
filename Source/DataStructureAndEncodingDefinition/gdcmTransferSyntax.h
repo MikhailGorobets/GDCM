@@ -16,8 +16,7 @@
 
 #include "gdcmSwapCode.h"
 
-namespace gdcm
-{
+namespace gdcm {
 
 /**
  * \brief Class to manipulate Transfer Syntax
@@ -27,23 +26,17 @@ namespace gdcm
  * (e.g., Data Element structure, byte ordering, compression) they are able to
  * support, thereby allowing these Application Entities to communicate.
  *
- * \todo: The implementation is completely retarded -> see gdcm::UIDs for a replacement
- * We need: IsSupported
- * We need preprocess of raw/xml file
- * We need GetFullName()
+ * \todo: The implementation is completely retarded -> see gdcm::UIDs for a
+ * replacement We need: IsSupported We need preprocess of raw/xml file We need
+ * GetFullName()
  *
  * Need a notion of Private Syntax. As defined in PS 3.5. Section 9.2
  *
  * \see UIDs
  */
-class GDCM_EXPORT TransferSyntax
-{
-public:
-  typedef enum {
-    Unknown = 0,
-    Explicit,
-    Implicit
-  } NegociatedType;
+class GDCM_EXPORT TransferSyntax {
+ public:
+  typedef enum { Unknown = 0, Explicit, Implicit } NegociatedType;
 
 #if 0
   //NOT FLEXIBLE, since forces user to update lib every time new module
@@ -90,28 +83,30 @@ public:
     HTJ2KRPCLLossless,
     HTJ2K,
     DeflatedImageFrameCompression,
+    EncapsulatedUncompressedExplicitVRLittleEndian,
     TS_END
   } TSType;
 
   // Return the string as written in the official DICOM dict from
   // a custom enum type
-  static const char* GetTSString(TSType ts);
+  static const char *GetTSString(TSType ts);
   static TSType GetTSType(const char *str);
 
   NegociatedType GetNegociatedType() const;
 
-  /// \deprecated Return the SwapCode associated with the Transfer Syntax. Be careful with
-  /// the special GE private syntax the DataSet is written in little endian but
-  /// the Pixel Data is in Big Endian.
+  /// \deprecated Return the SwapCode associated with the Transfer Syntax. Be
+  /// careful with the special GE private syntax the DataSet is written in
+  /// little endian but the Pixel Data is in Big Endian.
   SwapCode GetSwapCode() const;
 
   bool IsValid() const { return TSField != TS_END; }
 
-  operator TSType () const { return TSField; }
+  operator TSType() const { return TSField; }
 
   // FIXME: ImplicitVRLittleEndian used to be the default, but nowadays
-  // this is rather the ExplicitVRLittleEndian instead...should be change the default ?
-  TransferSyntax(TSType type = ImplicitVRLittleEndian):TSField(type) {}
+  // this is rather the ExplicitVRLittleEndian instead...should be change the
+  // default ?
+  TransferSyntax(TSType type = ImplicitVRLittleEndian) : TSField(type) {}
 
   // return if dataset is encoded or not (Deflate Explicit VR)
   bool IsEncoded() const;
@@ -131,23 +126,22 @@ public:
   const char *GetString() const { return TransferSyntax::GetTSString(TSField); }
 
   friend std::ostream &operator<<(std::ostream &os, const TransferSyntax &ts);
-private:
+
+ private:
   // DO NOT EXPOSE the following. Internal details of TransferSyntax
-bool IsImplicit(TSType ts) const;
-bool IsExplicit(TSType ts) const;
-bool IsLittleEndian(TSType ts) const;
-bool IsBigEndian(TSType ts) const;
+  bool IsImplicit(TSType ts) const;
+  bool IsExplicit(TSType ts) const;
+  bool IsLittleEndian(TSType ts) const;
+  bool IsBigEndian(TSType ts) const;
 
   TSType TSField;
 };
 //-----------------------------------------------------------------------------
-inline std::ostream &operator<<(std::ostream &_os, const TransferSyntax &ts)
-{
+inline std::ostream &operator<<(std::ostream &_os, const TransferSyntax &ts) {
   _os << TransferSyntax::GetTSString(ts);
   return _os;
-
 }
 
-} // end namespace gdcm
+}  // end namespace gdcm
 
-#endif //GDCMTRANSFERSYNTAX_H
+#endif  // GDCMTRANSFERSYNTAX_H
